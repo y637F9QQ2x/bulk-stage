@@ -1,0 +1,46 @@
+{
+  "name": "bulk-stage",
+  "version": "1.0.0",
+  "command_name": "bulk-stage",
+  "extension_author": "Kazuma Matsumoto",
+  "original_author": "Kazuma Matsumoto",
+  "repo_url": "https://github.com/y637F9QQ2x/bulk-stage",
+  "help": "PssNtCaptureVaSpaceBulk memory capture without ReadProcessMemory",
+  "long_help": "Single-syscall VA enumeration combined with PSS clone-based file extraction.\nRetrieves a file-backed image from a target process virtual address space\nwithout file I/O or the multi-call NtQueryVirtualMemory scan loop.\n\nUsage: bulk-stage <pid> <base_hi> <base_lo> <mode>\n\nArguments:\n  pid      - Target process ID\n  base_hi  - Target image base address, high 32 bits (0 = auto-detect)\n  base_lo  - Target image base address, low 32 bits (0 = auto-detect)\n  mode     - Output mode: 0 = raw, 1 = download (filename header)\n\nExamples:\n  bulk-stage 1234 0 0 0        Extract first discovered image (raw)\n  bulk-stage 1234 0x7FF6 0x12340000 0   Extract specific image\n  bulk-stage 1234 0 0 1        Extract with download filename header",
+  "entrypoint": "go",
+  "depends_on": "coff-loader",
+  "init": "",
+  "files": [
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "path": "bulk_stage.x64.o"
+    }
+  ],
+  "arguments": [
+    {
+      "name": "pid",
+      "desc": "Target process ID",
+      "type": "int",
+      "optional": false
+    },
+    {
+      "name": "base_hi",
+      "desc": "Target image base address, high 32 bits (0 = auto)",
+      "type": "int",
+      "optional": false
+    },
+    {
+      "name": "base_lo",
+      "desc": "Target image base address, low 32 bits (0 = auto)",
+      "type": "int",
+      "optional": false
+    },
+    {
+      "name": "mode",
+      "desc": "Output mode: 0 = raw, 1 = download with filename header",
+      "type": "short",
+      "optional": false
+    }
+  ]
+}
