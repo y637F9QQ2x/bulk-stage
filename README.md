@@ -191,18 +191,26 @@ combination of NtPssCaptureVaSpaceBulk + PSS VA clone for image extraction.
 
 ## Compatibility
 
-| Windows Build                     | Status              |
-|-----------------------------------|---------------------|
-| Windows 11 24H2 (26100)          | Tested              |
-| Windows 11 23H2 (22631)          | Expected compatible |
-| Windows 10 22H2 (19045)          | Expected compatible |
-| Windows 10 20H1 (19041)          | Minimum required    |
+| Windows Build                                | Status              |
+|----------------------------------------------|---------------------|
+| Windows 11 Insider Preview Dev (29728)       | Tested              |
+| Windows 11 24H2 (26100)                     | Expected compatible |
+| Windows 11 23H2 (22631)                     | Expected compatible |
+| Windows 10 22H2 (19045)                     | Expected compatible |
+| Windows 10 20H1 (19041)                     | Minimum required    |
 
 NtPssCaptureVaSpaceBulk was introduced in Windows 10 20H1 (build 19041). Earlier
 builds do not export this function and will fail at API resolution. The PSS
 snapshot APIs (PssNtCaptureSnapshot, PssNtQuerySnapshot, PssNtFreeSnapshot) are
 available on all Windows 10 and Windows 11 builds, but the VA_CLONE capture flag
 requires Windows 10 or later.
+
+**Build 29728+ entry format change**: Starting with build 29728, the bulk VA
+query returns 48-byte entries (full MEMORY\_BASIC\_INFORMATION structures) instead
+of the original 16-byte entries (VirtualAddress + SizeInBytes). The BOF detects
+this automatically via PEB.OSBuildNumber and parses entries accordingly. The 48-byte
+format includes State, Protect, and Type fields per region, allowing MEM\_IMAGE
+identification without per-region NtQueryVirtualMemory calls.
 
 x64 only. x86 is not supported.
 
@@ -222,7 +230,6 @@ The `verify` target confirms:
 - No DFR symbols (`NTDLL$*`, `KERNEL32$*`)
 - No plaintext sensitive strings (API names, DLL names)
 - `.rdata` section contents (manual inspection)
-
 
 ## Disclaimer
 

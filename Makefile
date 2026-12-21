@@ -2,12 +2,12 @@
 
 NAME    := bulk_stage
 SRC     := bulk-stage.c
-COMMON  := include
+COMMON  := ../common
 
-CC      := x86_64-w64-mingw32-gcc
-STRIP   := objcopy
-OBJDUMP := objdump
-STRINGS := strings
+CC      := C:/msys64/mingw64/bin/x86_64-w64-mingw32-gcc
+STRIP   := C:/msys64/mingw64/bin/objcopy
+OBJDUMP := C:/msys64/mingw64/bin/objdump
+STRINGS := C:/msys64/mingw64/bin/strings
 
 CFLAGS  := -I$(COMMON) -Os -DWIN64 -DBOF \
            -fno-jump-tables -fno-asynchronous-unwind-tables \
