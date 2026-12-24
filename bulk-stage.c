@@ -764,7 +764,7 @@ fail_proc:
 
 void go(char *args, int len)
 {
-    /* Null-args guard (CLAUDE.md mandate).
+    /* Null-args guard.
      * COFFLoader passes go(NULL, 0) with no arguments.
      * Minimum: int(4) + int(4) + int(4) + short(2) = 14 bytes. */
     if (!args || len < 14) {

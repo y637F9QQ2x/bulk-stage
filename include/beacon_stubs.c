@@ -1,5 +1,5 @@
 /*
- * beacon_stubs.c — local test harness for the `make test` target ONLY.
+ * beacon_stubs.c -- local test harness for the `make test` target ONLY.
  *
  * Compiled into the standalone debuggable .exe (with -DTEST), never into a shipped BOF.
  * Provides a faithful local implementation of the Beacon API (CS wire format) plus a

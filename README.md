@@ -219,7 +219,6 @@ x64 only. x86 is not supported.
 Requires MinGW-w64 (x86\_64-w64-mingw32-gcc) from MSYS2.
 
 ```
-cd src/bulk-stage
 make            # Build bulk_stage.x64.o
 make verify     # Check for CRT helpers, DFR symbols, sensitive strings
 make clean      # Remove build artifacts
