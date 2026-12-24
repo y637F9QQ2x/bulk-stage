@@ -10,7 +10,7 @@ NtQueryVirtualMemory scan loop that EDR heuristics flag as memory reconnaissance
 BulkStage chains three undocumented or under-documented behaviors in the Windows
 Process Snapshotting and Virtual Address subsystems:
 
-**1. NtPssCaptureVaSpaceBulk - single-syscall VA enumeration**
+### NtPssCaptureVaSpaceBulk (single-syscall VA enumeration)
 
 Available since Windows 10 20H1 (build 19041), NtPssCaptureVaSpaceBulk performs
 a bulk query of a process's entire virtual address layout in a single syscall
@@ -21,7 +21,7 @@ pattern (hundreds of sequential calls stepping through the VA space), which
 generates a distinctive telemetry pattern that EDRs correlate as memory scanning
 behavior.
 
-**2. NtQueryVirtualMemory with MemoryImageInformation (info class 6)**
+### NtQueryVirtualMemory with MemoryImageInformation (info class 6)
 
 For each VA region returned by the bulk query, MemoryImageInformation (class 6)
 returns MEMORY_IMAGE_INFORMATION containing ImageBase, SizeOfImage, and ImageFlags
@@ -32,7 +32,7 @@ module list traversal generates a recognizable cross-process read pattern
 the MemoryImageInformation approach uses a single NtQueryVirtualMemory call per
 region.
 
-**3. PssNtCaptureSnapshot(PSS_CAPTURE_VA_CLONE) - CoW clone extraction**
+### PssNtCaptureSnapshot with PSS_CAPTURE_VA_CLONE (CoW clone extraction)
 
 PssNtCaptureSnapshot with the PSS_CAPTURE_VA_CLONE flag creates a copy-on-write
 clone of the target process's virtual address space as an ephemeral "minimal
@@ -41,7 +41,7 @@ memory-mapped regions. This path generates no filesystem minifilter callbacks
 because the data is read from virtual memory, not from files. Any kernel-level
 read telemetry references the ephemeral clone PID rather than the original target
 process. The read-only clone flag (PSS_CAPTURE_VA_CLONE_READ_ONLY, 0x80000)
-ensures minimal privilege.
+prevents write access to the clone.
 
 All module and export resolution uses PEB InMemoryOrderModuleList walk with DJB2
 hash comparison (zero plaintext strings). NT syscalls dispatch via Hell's Hall
@@ -113,10 +113,10 @@ base address split into high and low 32-bit halves.
 | `QueueApcThread`        | No         | No APC usage                                                      |
 | `EtwTiLogReadWriteVm`   | Indirect   | NtReadVirtualMemory on the clone generates read telemetry, but the target is the ephemeral clone PID, not the original process |
 
-**Key property**: The PSS snapshot clone creation and VA bulk query do not have
+The PSS snapshot clone creation and VA bulk query do not have
 dedicated ETW-TI events. The NtReadVirtualMemory call targets the ephemeral
 clone process, so any read-VM telemetry is attributed to a short-lived PID that
-carries no meaningful process context for EDR correlation.
+has no associated image path or command line for EDR correlation.
 
 ### Minifilter IRPs Generated
 
@@ -126,9 +126,8 @@ carries no meaningful process context for EDR correlation.
 | `IRP_MJ_READ`    | No         | Data extracted from virtual memory, not files           |
 | `IRP_MJ_WRITE`   | No         | No file write operations                               |
 
-**Zero minifilter IRPs are generated.** The entire extraction path operates on
-virtual memory through the PSS clone. No file handles are opened, no file I/O
-is performed.
+The extraction reads from virtual memory through the PSS clone and opens no
+file handles, so the minifilter stack receives zero IRPs.
 
 ### Kernel Callbacks Triggered
 
@@ -153,27 +152,20 @@ PSS snapshot is created.
 
 ### User-Mode Hook Evasion Status
 
-- **Indirect syscalls**: NtOpenProcess, NtReadVirtualMemory, NtQueryVirtualMemory,
-  and NtClose dispatch through indirect syscall gadgets (`syscall; ret` sequence)
-  within legitimate `ntdll.dll` code. SSN resolution uses Hell's Hall (Tartarus
-  Gate fallback) at runtime.
-- **Return-address spoofing**: Applied to all indirect syscall dispatches.
-- **Module/export resolution**: PEB `InMemoryOrderModuleList` walk with DJB2 hash
-  comparison. Zero plaintext API name or DLL name strings in the binary.
-- **DFR symbol removal**: No `NTDLL$Nt*` or other DFR symbols in the COFF object.
-  Stripped with `objcopy --strip-unneeded`.
-- **Non-syscall API resolution**: PSS APIs (PssNtCaptureSnapshot, PssNtQuerySnapshot,
-  PssNtFreeSnapshot) and NtPssCaptureVaSpaceBulk are resolved by export hash and
-  called directly. These are high-level ntdll routines, not syscall stubs, so they
-  do not pass through the standard Nt* stub prologues where EDR inline hooks are
-  placed. User-mode hooks on these specific exports are uncommon.
+| Technique | Detail |
+|-----------|--------|
+| Indirect syscalls | NtOpenProcess, NtReadVirtualMemory, NtQueryVirtualMemory, and NtClose dispatch through indirect syscall gadgets (`syscall; ret` sequence) within `ntdll.dll`. SSN resolution uses Hell's Hall (Tartarus Gate fallback) at runtime. |
+| Return-address spoofing | Applied to all indirect syscall dispatches. |
+| Module/export resolution | PEB `InMemoryOrderModuleList` walk with DJB2 hash comparison. Zero plaintext API name or DLL name strings in the binary. |
+| DFR symbol removal | No `NTDLL$Nt*` or other DFR symbols in the COFF object. Stripped with `objcopy --strip-unneeded`. |
+| Non-syscall API resolution | PSS APIs (PssNtCaptureSnapshot, PssNtQuerySnapshot, PssNtFreeSnapshot) and NtPssCaptureVaSpaceBulk are resolved by export hash and called directly. These are high-level ntdll routines, not syscall stubs, so they do not pass through the standard Nt* stub prologues where EDR inline hooks are placed. User-mode hooks on these specific exports are uncommon. |
 
 ### Known Sigma Rule Mappings
 
 No known Sigma rules or public detection logic specifically target the
 combination of NtPssCaptureVaSpaceBulk + PSS VA clone for image extraction.
 
-**Potential detection surfaces** (for accurate assessment):
+### Potential detection surfaces
 
 - `ObRegisterCallbacks` observing `PROCESS_QUERY_INFORMATION | PROCESS_VM_READ`
   handle creation on sensitive processes (high false positive rate due to
@@ -193,10 +185,10 @@ combination of NtPssCaptureVaSpaceBulk + PSS VA clone for image extraction.
 
 | Windows Build                                | Status              |
 |----------------------------------------------|---------------------|
-| Windows 11 Insider Preview Dev (29728)       | Tested              |
-| Windows 11 24H2 (26100)                     | Expected compatible |
-| Windows 11 23H2 (22631)                     | Expected compatible |
-| Windows 10 22H2 (19045)                     | Expected compatible |
+| Windows 11 Insider Preview Dev (29728)       | Tested (COFFLoader, cli4bofs, standard user) |
+| Windows 11 24H2 (26100)                     | Not tested          |
+| Windows 11 23H2 (22631)                     | Not tested          |
+| Windows 10 22H2 (19045)                     | Not tested          |
 | Windows 10 20H1 (19041)                     | Minimum required    |
 
 NtPssCaptureVaSpaceBulk was introduced in Windows 10 20H1 (build 19041). Earlier
@@ -205,12 +197,15 @@ snapshot APIs (PssNtCaptureSnapshot, PssNtQuerySnapshot, PssNtFreeSnapshot) are
 available on all Windows 10 and Windows 11 builds, but the VA_CLONE capture flag
 requires Windows 10 or later.
 
-**Build 29728+ entry format change**: Starting with build 29728, the bulk VA
+### Build 29728+ entry format change
+
+Starting with build 29728, the bulk VA
 query returns 48-byte entries (full MEMORY\_BASIC\_INFORMATION structures) instead
 of the original 16-byte entries (VirtualAddress + SizeInBytes). The BOF detects
 this automatically via PEB.OSBuildNumber and parses entries accordingly. The 48-byte
-format includes State, Protect, and Type fields per region, allowing MEM\_IMAGE
-identification without per-region NtQueryVirtualMemory calls.
+format includes State, Protect, and Type fields per region. The BOF identifies
+MEM\_IMAGE regions from the Type field without per-region NtQueryVirtualMemory
+calls.
 
 x64 only. x86 is not supported.
 
